@@ -1,4 +1,4 @@
-# 라디오 개인용 플레이어 (EBS·KBS·MBC·SBS·CBS 13개 채널)
+# 라디오 개인용 플레이어 (EBS·KBS·MBC·SBS·CBS 15개 채널)
 
 ## 1. GitHub Pages에 올리기
 1. github.com 로그인 → + → New repository → 이름 `ebs-radio` → Public → Create

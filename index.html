@@ -93,7 +93,8 @@ form button{background:var(--or);color:#1b1714;font-weight:700}
 <button>추가</button>
 </form>
 
-<p class="note">EBS 채널은 보이는 라디오 영상이 섞여 있어 시간당 약 280MB, 다른 방송사 라디오는 시간당 약 50~90MB를 씁니다. 주파수는 서울 기준입니다.</p>
+<p class="note">화면을 꺼도 계속 들으려면: 아이폰은 Safari에서 이 페이지를 연 채로 듣는 것이 가장 안정적입니다. 안드로이드는 Chrome이나 홈 화면 앱 모두 됩니다. 'EBS 영상 보기'는 화면이 꺼지면 자동으로 소리 전용으로 바뀝니다.</p>
+<p class="note">데이터: 라디오 채널은 시간당 약 50~90MB, EBSe·EBS TV와 영상 보기는 시간당 약 280~500MB입니다. 주파수는 서울 기준입니다.</p>
 <p class="note">편성표: <a href="https://www.ebs.co.kr/radio/home" target="_blank" rel="noopener">EBS</a> · <a href="https://onair.kbs.co.kr/" target="_blank" rel="noopener">KBS</a> · <a href="https://mini.imbc.com/" target="_blank" rel="noopener">MBC</a></p>
 </main>
 
@@ -106,9 +107,11 @@ const mbc=ch=>async()=>{const p=proxy();if(!p)return null;return (await (await f
 const fixed=u=>async()=>u;
 const groups=[
 ['EBS',[
-{id:'fm',name:'EBS FM',sub:'104.5 · 보이는 라디오',get:fixed('https://ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m/playlist.m3u8'),ebs:1},
-{id:'tv1',name:'EBS 1TV',sub:'TV 소리',get:fixed('https://ebsonair.ebs.co.kr/groundwavefamilypc/familypc1m/playlist.m3u8'),ebs:1},
-{id:'tv2',name:'EBS 2TV',sub:'TV 소리',get:fixed('https://ebsonair.ebs.co.kr/ebs2familypc/familypc1m/playlist.m3u8'),ebs:1}]],
+{id:'fm',name:'EBS FM',sub:'104.5 · 교양·어학',get:fixed('https://ebsonair.ebs.co.kr/fmradiobandiaod/bandiappaac/playlist.m3u8'),vget:fixed('https://ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m/playlist.m3u8'),ebs:1},
+{id:'iradio',name:'EBS 반디 외국어 전문',sub:'인터넷 라디오 · 영어·외국어 강좌',get:fixed('https://ebsonair.ebs.co.kr/cloud1/iradio/playlist.m3u8')},
+{id:'ebse',name:'EBSe 영어',sub:'영어 TV 채널 소리',get:fixed('https://ebsonair.ebs.co.kr/plus3familypc/familypc1m/playlist.m3u8'),vget:fixed('https://ebsonair.ebs.co.kr/plus3familypc/familypc1m/playlist.m3u8'),ebs:1},
+{id:'tv1',name:'EBS 1TV',sub:'TV 소리',get:fixed('https://ebsonair.ebs.co.kr/groundwavefamilypc/familypc1m/playlist.m3u8'),vget:fixed('https://ebsonair.ebs.co.kr/groundwavefamilypc/familypc1m/playlist.m3u8'),ebs:1},
+{id:'tv2',name:'EBS 2TV',sub:'TV 소리',get:fixed('https://ebsonair.ebs.co.kr/ebs2familypc/familypc1m/playlist.m3u8'),vget:fixed('https://ebsonair.ebs.co.kr/ebs2familypc/familypc1m/playlist.m3u8'),ebs:1}]],
 ['KBS',[
 {id:'k1r',name:'KBS 1라디오',sub:'97.3 · 뉴스·시사',get:kbs(21)},
 {id:'k2r',name:'KBS 해피FM',sub:'106.1 · 가요·생활',get:kbs(22)},
@@ -128,8 +131,8 @@ const $=i=>document.getElementById(i);
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const proxy=()=>load('mbc-proxy','https://mbc-radio.wodnrskrka131.workers.dev');
-let custom=load('ebs-custom',[]),cur=load('ebs-cur','fm'),showVid=load('ebs-vid',false),fav=load('radio-fav',['fm','k1fm','mfm','c939']);
-let hls=null,el=null,playing=false,timer=null,retried=false;
+let custom=load('ebs-custom',[]),cur=load('ebs-cur','fm'),showVid=load('ebs-vid',false),fav=load('radio-fav2',['fm','iradio','ebse','k1fm','mfm','c939']);
+let hls=null,el=null,playing=false,timer=null,retried=false,want=false,lastT=0,stuck=0;
 const vid=$('vid'),aud=$('aud');
 $('mbcProxy').value=proxy();
 const customs=()=>custom.map(c=>({...c,get:fixed(c.url)}));
@@ -143,12 +146,13 @@ const sec=(t,l)=>l.length?`<h2>${t}</h2><div class="list">${l.map(card).join('')
 $('lists').innerHTML=sec('즐겨찾기',all().filter(c=>fav.includes(c.id)))+groups.map(g=>sec(g[0],g[1])).join('')+sec('직접 추가한 채널',customs());
 $('name').textContent=chan().name;
 $('vbtn').setAttribute('aria-pressed',showVid);
-$('screen').classList.toggle('on',showVid&&!!chan().ebs);
+$('screen').classList.toggle('on',showVid&&!!chan().vget);
 };
 const setState=t=>{$('state').textContent=t};
 const setBtn=()=>{$('play').textContent=playing?'❚❚':'▶';$('play').setAttribute('aria-label',playing?'정지':'재생')};
 
-const stop=(msg)=>{
+const stop=(msg,keep)=>{
+if(!keep)want=false;
 if(hls){hls.destroy();hls=null}
 for(const m of[vid,aud]){m.pause();m.removeAttribute('src');m.load()}
 playing=false;setBtn();setState(typeof msg==='string'?msg:'정지됨');
@@ -156,19 +160,19 @@ if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
 };
 
 const start=async()=>{
-stop('연결 중…');
-const c=chan();el=(showVid&&c.ebs)?vid:aud;el.volume=+$('vol').value;
+stop('연결 중…',true);want=true;
+const c=chan(),useVid=showVid&&!!c.vget&&!document.hidden;el=useVid?vid:aud;el.volume=+$('vol').value;
 let url;
-try{url=await c.get()}catch(e){url=undefined}
+try{url=await (useVid?c.vget:c.get)()}catch(e){url=undefined}
 if(url===null&&c.web){window.open(c.web,'_blank','noopener');setState('MBC mini 웹앱을 열었습니다');return}
 if(!url){setState('주소를 받지 못했습니다 · 다시 눌러 보세요');return}
 if(!el.canPlayType('application/vnd.apple.mpegurl')&&/\.m3u8/i.test(url)&&window.Hls&&Hls.isSupported()){
 hls=new Hls();
-hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal){if(!retried){retried=true;start()}else stop('스트림 오류 · 다시 눌러 보세요')}});
+hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal){if(!retried){retried=true;start()}else stop('스트림 오류 · 다시 눌러 보세요',true)}});
 hls.loadSource(url);hls.attachMedia(el);
 }else el.src=url;
 try{await el.play();playing=true;retried=false;setBtn();setState('방송 중')}
-catch(e){stop('재생 실패 · 다시 눌러 보세요')}
+catch(e){stop('재생 실패 · 다시 눌러 보세요',true)}
 if('mediaSession' in navigator){
 navigator.mediaSession.metadata=new MediaMetadata({title:c.name,artist:c.sub||'라디오',artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]});
 navigator.mediaSession.playbackState='playing';
@@ -181,21 +185,34 @@ navigator.mediaSession.setActionHandler('stop',()=>stop());
 for(const m of[vid,aud]){
 m.addEventListener('waiting',()=>playing&&setState('버퍼링…'));
 m.addEventListener('playing',()=>setState('방송 중'));
-m.addEventListener('error',()=>{if(playing&&!hls){if(!retried){retried=true;start()}else stop('스트림 오류 · 다시 눌러 보세요')}});
+m.addEventListener('error',()=>{if(playing&&!hls){if(!retried){retried=true;start()}else stop('스트림 오류 · 다시 눌러 보세요',true)}});
+m.addEventListener('pause',()=>{if(want&&playing&&m===el&&!m.ended)setTimeout(()=>{if(want&&playing&&el===m&&m.paused)m.play().catch(()=>{})},800)});
 }
+// 끊김 감시: 재생 중인데 시간이 멈춰 있으면 다시 연결
+setInterval(()=>{
+if(!want||!el)return;
+const t=el.currentTime;
+if(playing&&t===lastT){if(++stuck>=4){stuck=0;retried=false;start()}}else stuck=0;
+lastT=t;
+},5000);
+// 화면이 꺼지거나 다른 앱으로 가면 영상 대신 소리 전용 스트림으로 전환
+document.addEventListener('visibilitychange',()=>{
+if(document.hidden&&want&&el===vid)start();
+if(!document.hidden&&want&&showVid&&chan().vget&&el===aud)start();
+});
 
 $('play').addEventListener('click',()=>playing?stop():start());
 $('vol').addEventListener('input',e=>{if(el)el.volume=+e.target.value});
-$('vbtn').addEventListener('click',()=>{showVid=!showVid;save('ebs-vid',showVid);draw();if(playing&&chan().ebs)start()});
+$('vbtn').addEventListener('click',()=>{showVid=!showVid;save('ebs-vid',showVid);draw();if(want&&chan().vget)start()});
 $('sleep').addEventListener('change',e=>{
 clearTimeout(timer);const m=+e.target.value;
 if(m)timer=setTimeout(()=>{stop(m+'분이 지나 꺼졌습니다');e.target.value='0'},m*60000);
 });
 $('lists').addEventListener('click',e=>{
 const f=e.target.closest('[data-fav]');
-if(f){const id=f.dataset.fav;fav=fav.includes(id)?fav.filter(x=>x!==id):[...fav,id];save('radio-fav',fav);draw();return}
+if(f){const id=f.dataset.fav;fav=fav.includes(id)?fav.filter(x=>x!==id):[...fav,id];save('radio-fav2',fav);draw();return}
 const d=e.target.closest('[data-del]');
-if(d){custom=custom.filter(c=>c.id!==d.dataset.del);fav=fav.filter(x=>x!==d.dataset.del);save('ebs-custom',custom);save('radio-fav',fav);if(cur===d.dataset.del){cur='fm';stop()}draw();return}
+if(d){custom=custom.filter(c=>c.id!==d.dataset.del);fav=fav.filter(x=>x!==d.dataset.del);save('ebs-custom',custom);save('radio-fav2',fav);if(cur===d.dataset.del){cur='fm';stop()}draw();return}
 const p=e.target.closest('.pick');
 if(p){cur=p.dataset.id;save('ebs-cur',cur);retried=false;draw();start()}
 });
