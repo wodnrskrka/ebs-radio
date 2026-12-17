@@ -48,12 +48,25 @@ form input{background:var(--bg);border:1px solid var(--line);border-radius:10px;
 form button{background:var(--or);color:#1b1714;font-weight:700}
 .note{color:var(--sub);font-size:14px}
 .note a{color:var(--ink)}
+.inst{display:none;align-items:center;gap:12px;background:#fff;color:#1b1714;border-radius:14px;padding:12px 12px 12px 14px;margin-bottom:14px}
+.inst.on{display:flex}
+.inst img{width:44px;height:44px;border-radius:10px;flex:none}
+.inst div{flex:1;font-size:14px;line-height:1.4}
+.inst b{display:block;font-size:16px}
+.inst .go{background:var(--or);color:#1b1714;font-weight:900;padding:0 16px;flex:none}
+.inst .x{width:44px;background:none;color:#6b5a48;font-size:18px;flex:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <main>
 <h1>라디오</h1>
+<div class="inst" id="inst" role="region" aria-label="앱 설치">
+<img src="icon-192.png" alt="">
+<div><b>라디오 앱 설치</b><span id="instMsg">홈 화면에 추가하면 앱처럼 바로 열 수 있습니다.</span></div>
+<button class="go" id="instGo">설치</button>
+<button class="x" id="instX" aria-label="설치 안내 닫기">✕</button>
+</div>
 
 <section class="stage">
 <div class="screen" id="screen"><video id="vid" playsinline></video></div>
@@ -229,6 +242,24 @@ custom.push({id:'u'+Date.now(),name:n||'내 채널',sub:'직접 추가',url:u});
 $('addName').value='';$('addUrl').value='';draw();
 });
 draw();
+}
+// 설치 안내
+{
+const box=document.getElementById('inst'),go=document.getElementById('instGo'),msg=document.getElementById('instMsg');
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let closed=false;try{closed=localStorage.getItem('inst-closed')==='1'}catch(e){}
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let deferred=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;if(!standalone&&!closed)box.classList.add('on')});
+addEventListener('appinstalled',()=>{box.classList.remove('on')});
+if(ios&&!standalone&&!closed){
+const safari=/safari/i.test(navigator.userAgent)&&!/crios|fxios|edgios|kakaotalk|naver|instagram|fban|line/i.test(navigator.userAgent);
+msg.innerHTML=safari?'아래쪽 <b style="display:inline;font-size:14px">공유 버튼 ⬆︎</b> → <b style="display:inline;font-size:14px">홈 화면에 추가</b>를 누르세요.':'Safari에서 이 주소를 열면 홈 화면에 추가할 수 있습니다.';
+go.style.display='none';box.classList.add('on');
+}
+go.addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();const r=await deferred.userChoice;deferred=null;if(r.outcome==='accepted')box.classList.remove('on')});
+document.getElementById('instX').addEventListener('click',()=>{box.classList.remove('on');try{localStorage.setItem('inst-closed','1')}catch(e){}});
 }
 </script>
 </body>
