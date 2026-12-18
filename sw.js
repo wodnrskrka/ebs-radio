@@ -1,5 +1,5 @@
 // 라디오 앱 서비스 워커: 앱 화면 파일만 저장해 두고, 방송 스트림은 건드리지 않습니다.
-const CACHE = 'radio-v1';
+const CACHE = 'radio-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

@@ -162,61 +162,87 @@ $('vbtn').setAttribute('aria-pressed',showVid);
 $('screen').classList.toggle('on',showVid&&!!chan().vget);
 };
 const setState=t=>{$('state').textContent=t};
-const setBtn=()=>{$('play').textContent=playing?'❚❚':'▶';$('play').setAttribute('aria-label',playing?'정지':'재생')};
-
-const stop=(msg,keep)=>{
-if(!keep)want=false;
+const setBtn=()=>{$('play').textContent=want?'❚❚':'▶';$('play').setAttribute('aria-label',want?'정지':'재생')};
+const SIL='data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+// 화면을 누른 순간 두 재생기를 '사용자가 켠 재생기'로 만들어 둡니다. 이후 화면이 꺼진 상태에서도 다시 재생할 수 있습니다.
+const unlock=()=>{for(const m of[vid,aud]){if(m.dataset.ok)continue;m.dataset.ok=1;m.src=SIL;const p=m.play();if(p)p.then(()=>{if(!m.dataset.live)m.pause()}).catch(()=>{})}};
+let attempts=0,retryT=null,busy=false;
+const msMeta=c=>{if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:c.name,artist:c.sub||'라디오',artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState=want?'playing':'paused'}};
+const teardown=()=>{
+clearTimeout(retryT);
 if(hls){hls.destroy();hls=null}
-for(const m of[vid,aud]){m.pause();m.removeAttribute('src');m.load()}
-playing=false;setBtn();setState(typeof msg==='string'?msg:'정지됨');
+for(const m of[vid,aud]){m.dataset.live='';m.pause();m.removeAttribute('src');m.load()}
+};
+const stop=msg=>{
+want=false;playing=false;attempts=0;teardown();setBtn();setState(typeof msg==='string'?msg:'정지됨');
 if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
 };
-
-const start=async()=>{
-stop('연결 중…',true);want=true;
-const c=chan(),useVid=showVid&&!!c.vget&&!document.hidden;el=useVid?vid:aud;el.volume=+$('vol').value;
+const retry=why=>{
+if(!want||busy)return;
+clearTimeout(retryT);attempts++;
+const d=Math.min(15,2**Math.min(attempts,4));
+playing=false;setState((why||'끊겼습니다')+' · '+d+'초 뒤 다시 연결 ('+attempts+'번째)');
+retryT=setTimeout(connect,d*1000);
+};
+const connect=async()=>{
+retryT=null;if(!want)return;busy=true;
+const c=chan(),useVid=showVid&&!!c.vget&&!document.hidden,m=useVid?vid:aud;
 let url;
 try{url=await (useVid?c.vget:c.get)()}catch(e){url=undefined}
-if(url===null&&c.web){window.open(c.web,'_blank','noopener');setState('MBC mini 웹앱을 열었습니다');return}
-if(!url){setState('주소를 받지 못했습니다 · 다시 눌러 보세요');return}
-if(!el.canPlayType('application/vnd.apple.mpegurl')&&/\.m3u8/i.test(url)&&window.Hls&&Hls.isSupported()){
-hls=new Hls();
-hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal){if(!retried){retried=true;start()}else stop('스트림 오류 · 다시 눌러 보세요',true)}});
-hls.loadSource(url);hls.attachMedia(el);
-}else el.src=url;
-try{await el.play();playing=true;retried=false;setBtn();setState('방송 중')}
-catch(e){stop('재생 실패 · 다시 눌러 보세요',true)}
-if('mediaSession' in navigator){
-navigator.mediaSession.metadata=new MediaMetadata({title:c.name,artist:c.sub||'라디오',artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]});
-navigator.mediaSession.playbackState='playing';
-navigator.mediaSession.setActionHandler('play',start);
-navigator.mediaSession.setActionHandler('pause',()=>stop());
-navigator.mediaSession.setActionHandler('stop',()=>stop());
+busy=false;
+if(!want)return;
+if(url===null&&c.web){window.open(c.web,'_blank','noopener');stop('MBC mini 웹앱을 열었습니다');return}
+if(!url){retry('주소를 받지 못했습니다');return}
+if(el&&el!==m){if(hls){hls.destroy();hls=null}el.dataset.live='';el.pause();el.removeAttribute('src');el.load()}
+el=m;el.dataset.live=1;el.volume=+$('vol').value;
+const native=el.canPlayType('application/vnd.apple.mpegurl')||!/\.m3u8/i.test(url)||!(window.Hls&&Hls.isSupported());
+if(native){if(hls){hls.destroy();hls=null}el.src=url}
+else if(hls&&hls.media===el){hls.loadSource(url);hls.startLoad()}
+else{
+if(hls)hls.destroy();
+hls=new Hls({enableWorker:true,lowLatencyMode:false,liveSyncDurationCount:4,liveMaxLatencyDurationCount:12,maxBufferLength:30,backBufferLength:30,manifestLoadingMaxRetry:6,levelLoadingMaxRetry:6,fragLoadingMaxRetry:6});
+hls.on(Hls.Events.ERROR,(e,d)=>{
+if(!d.fatal)return;
+if(d.type===Hls.ErrorTypes.MEDIA_ERROR){hls.recoverMediaError();return}
+retry('연결이 끊겼습니다');
+});
+hls.attachMedia(el);hls.loadSource(url);
 }
+try{await el.play();playing=true;attempts=0;setBtn();setState('방송 중');msMeta(c)}
+catch(e){if(e&&e.name==='NotAllowedError'){playing=false;setState('일시정지됨 · ▶를 눌러 주세요')}else retry('재생 실패')}
 };
+const start=()=>{unlock();teardown();want=true;attempts=0;setBtn();setState('연결 중…');msMeta(chan());connect()};
 
 for(const m of[vid,aud]){
-m.addEventListener('waiting',()=>playing&&setState('버퍼링…'));
-m.addEventListener('playing',()=>setState('방송 중'));
-m.addEventListener('error',()=>{if(playing&&!hls){if(!retried){retried=true;start()}else stop('스트림 오류 · 다시 눌러 보세요',true)}});
-m.addEventListener('pause',()=>{if(want&&playing&&m===el&&!m.ended)setTimeout(()=>{if(want&&playing&&el===m&&m.paused)m.play().catch(()=>{})},800)});
+m.addEventListener('waiting',()=>{if(want&&m===el)setState('버퍼링…')});
+m.addEventListener('playing',()=>{if(want&&m===el){playing=true;attempts=0;setState('방송 중')}});
+m.addEventListener('error',()=>{if(want&&m===el&&m.dataset.live&&!hls)retry('스트림 오류')});
+m.addEventListener('ended',()=>{if(want&&m===el)retry('방송이 끊겼습니다')});
+// 전화·알림 등으로 멈추면 다시 재생 시도
+m.addEventListener('pause',()=>{if(want&&m===el&&m.dataset.live)setTimeout(()=>{if(want&&el===m&&m.paused)m.play().catch(()=>{})},1000)});
 }
-// 끊김 감시: 재생 중인데 시간이 멈춰 있으면 다시 연결
+// 끊김 감시: 재생 중인데 20초 넘게 시간이 멈춰 있으면 다시 연결
 setInterval(()=>{
-if(!want||!el)return;
+if(!want||!el||busy||retryT)return;
 const t=el.currentTime;
-if(playing&&t===lastT){if(++stuck>=4){stuck=0;retried=false;start()}}else stuck=0;
+if(t===lastT&&!el.paused){if(++stuck>=4){stuck=0;retry('소리가 멈췄습니다')}}else stuck=0;
 lastT=t;
 },5000);
-// 화면이 꺼지거나 다른 앱으로 가면 영상 대신 소리 전용 스트림으로 전환
+// 화면이 꺼지면 영상 대신 소리 전용 스트림으로, 다시 켜지면 영상으로
 document.addEventListener('visibilitychange',()=>{
-if(document.hidden&&want&&el===vid)start();
-if(!document.hidden&&want&&showVid&&chan().vget&&el===aud)start();
+if(!want||!showVid||!chan().vget)return;
+if(document.hidden&&el===vid)connect();
+if(!document.hidden&&el===aud)connect();
 });
+if('mediaSession' in navigator){
+navigator.mediaSession.setActionHandler('play',()=>{if(want&&el){el.play().catch(()=>{})}else start()});
+navigator.mediaSession.setActionHandler('pause',()=>stop());
+try{navigator.mediaSession.setActionHandler('stop',()=>stop())}catch(e){}
+}
 
-$('play').addEventListener('click',()=>playing?stop():start());
+$('play').addEventListener('click',()=>want?stop():start());
 $('vol').addEventListener('input',e=>{if(el)el.volume=+e.target.value});
-$('vbtn').addEventListener('click',()=>{showVid=!showVid;save('ebs-vid',showVid);draw();if(want&&chan().vget)start()});
+$('vbtn').addEventListener('click',()=>{unlock();showVid=!showVid;save('ebs-vid',showVid);draw();if(want&&chan().vget)connect()});
 $('sleep').addEventListener('change',e=>{
 clearTimeout(timer);const m=+e.target.value;
 if(m)timer=setTimeout(()=>{stop(m+'분이 지나 꺼졌습니다');e.target.value='0'},m*60000);
@@ -227,7 +253,7 @@ if(f){const id=f.dataset.fav;fav=fav.includes(id)?fav.filter(x=>x!==id):[...fav,
 const d=e.target.closest('[data-del]');
 if(d){custom=custom.filter(c=>c.id!==d.dataset.del);fav=fav.filter(x=>x!==d.dataset.del);save('ebs-custom',custom);save('radio-fav2',fav);if(cur===d.dataset.del){cur='fm';stop()}draw();return}
 const p=e.target.closest('.pick');
-if(p){cur=p.dataset.id;save('ebs-cur',cur);retried=false;draw();start()}
+if(p){cur=p.dataset.id;save('ebs-cur',cur);draw();start()}
 });
 $('mbcForm').addEventListener('submit',e=>{
 e.preventDefault();const v=$('mbcProxy').value.trim();
