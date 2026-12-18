@@ -21,7 +21,7 @@ button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:12px;min-height:44px}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--or);outline-offset:2px}
 h1{font-size:28px;margin:4px 0 14px;font-weight:900}
-.stage{background:var(--or);border-radius:18px;padding:18px;color:#1b1714;position:sticky;top:8px;z-index:2}
+.stage{background:var(--or);border-radius:18px;padding:18px;color:#1b1714;}
 .screen{aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;display:none;margin-bottom:14px}
 .screen.on{display:block}
 video{width:100%;height:100%;display:block}
@@ -55,6 +55,14 @@ form button{background:var(--or);color:#1b1714;font-weight:700}
 .inst b{display:block;font-size:16px}
 .inst .go{background:var(--or);color:#1b1714;font-weight:900;padding:0 16px;flex:none}
 .inst .x{width:44px;background:none;color:#6b5a48;font-size:18px;flex:none}
+.sk{width:48px;height:48px;border-radius:50%;background:rgba(27,23,20,.15);color:#1b1714;font-size:18px;flex:none}
+.stat{font-size:13px;margin-top:10px;color:#3d2a14}
+.night{position:fixed;inset:0;z-index:9;background:#000;color:#8a7f73;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+.night[hidden]{display:none}
+.clock{font-size:64px;font-weight:900;color:#a8998a;line-height:1}
+.nn{font-size:22px;margin-top:16px;color:#c9bdaf}
+.ns{font-size:15px;margin-top:4px}
+.night p{position:absolute;bottom:32px;font-size:13px;margin:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -74,7 +82,9 @@ form button{background:var(--or);color:#1b1714;font-weight:700}
 <div class="name" id="name">EBS FM</div>
 <div class="state" id="state">재생 버튼을 누르세요</div>
 <div class="ctrl">
+<button class="sk" id="prev" aria-label="이전 즐겨찾기 채널">⏮</button>
 <button id="play" aria-label="재생">▶</button>
+<button class="sk" id="next" aria-label="다음 즐겨찾기 채널">⏭</button>
 <input type="range" id="vol" min="0" max="1" step="0.05" value="1" aria-label="음량">
 </div>
 <div class="row">
@@ -83,13 +93,24 @@ form button{background:var(--or);color:#1b1714;font-weight:700}
 <option value="0">꺼짐 예약 없음</option>
 <option value="15">15분 뒤 끄기</option>
 <option value="30">30분 뒤 끄기</option>
+<option value="45">45분 뒤 끄기</option>
 <option value="60">60분 뒤 끄기</option>
 <option value="90">90분 뒤 끄기</option>
+<option value="120">2시간 뒤 끄기</option>
 </select>
+<button id="wake" aria-pressed="false">화면 켜두기</button>
+<button id="dark">어둡게 보기</button>
 </div>
+<div class="stat" id="stat"></div>
 </section>
 
 <div id="lists"></div>
+<div class="night" id="night" hidden>
+<div class="clock" id="clock"></div>
+<div class="nn" id="nightName"></div>
+<div class="ns" id="nightState"></div>
+<p>화면을 두 번 누르면 돌아갑니다</p>
+</div>
 
 <h2>설정</h2>
 <form id="mbcForm">
@@ -106,6 +127,7 @@ form button{background:var(--or);color:#1b1714;font-weight:700}
 <button>추가</button>
 </form>
 
+<p class="note">⏮ ⏭ 버튼과 잠금화면·이어폰의 이전/다음 버튼으로 즐겨찾기 채널을 넘길 수 있습니다. 앱 아이콘을 길게 누르면(안드로이드) EBS 채널 바로가기가 나옵니다.</p>
 <p class="note">화면을 꺼도 계속 들으려면: 아이폰은 Safari에서 이 페이지를 연 채로 듣는 것이 가장 안정적입니다. 안드로이드는 Chrome이나 홈 화면 앱 모두 됩니다. 'EBS 영상 보기'는 화면이 꺼지면 자동으로 소리 전용으로 바뀝니다.</p>
 <p class="note">데이터: 라디오 채널은 시간당 약 50~90MB, EBSe·EBS TV와 영상 보기는 시간당 약 280~500MB입니다. 주파수는 서울 기준입니다.</p>
 <p class="note">편성표: <a href="https://www.ebs.co.kr/radio/home" target="_blank" rel="noopener">EBS</a> · <a href="https://onair.kbs.co.kr/" target="_blank" rel="noopener">KBS</a> · <a href="https://mini.imbc.com/" target="_blank" rel="noopener">MBC</a></p>
@@ -118,6 +140,7 @@ const kbs=code=>async()=>{const r=await fetch('https://cfpwwwapi.kbs.co.kr/api/v
 const sbs=(a,b)=>async()=>(await (await fetch(`https://apis.sbs.co.kr/play-api/1.0/livestream/${a}/${b}?protocol=hls&ssl=Y`)).text()).trim();
 const mbc=ch=>async()=>{const p=proxy();if(!p)return null;return (await (await fetch(p.replace(/\/$/,'')+'/?ch='+ch)).text()).trim()};
 const fixed=u=>async()=>u;
+const KBPS={fm:130,iradio:150,ebse:1140,tv1:1140,tv2:1140};
 const groups=[
 ['EBS',[
 {id:'fm',name:'EBS FM',sub:'104.5 · 교양·어학',get:fixed('https://ebsonair.ebs.co.kr/fmradiobandiaod/bandiappaac/playlist.m3u8'),vget:fixed('https://ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m/playlist.m3u8'),ebs:1},
@@ -167,6 +190,7 @@ const SIL='data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAg
 // 화면을 누른 순간 두 재생기를 '사용자가 켠 재생기'로 만들어 둡니다. 이후 화면이 꺼진 상태에서도 다시 재생할 수 있습니다.
 const unlock=()=>{for(const m of[vid,aud]){if(m.dataset.ok)continue;m.dataset.ok=1;m.src=SIL;const p=m.play();if(p)p.then(()=>{if(!m.dataset.live)m.pause()}).catch(()=>{})}};
 let attempts=0,retryT=null,busy=false;
+const UA=navigator.userAgent,APPLE=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Safari/.test(UA)&&!/Chrome|Chromium|Android|CriOS/.test(UA));
 const msMeta=c=>{if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:c.name,artist:c.sub||'라디오',artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState=want?'playing':'paused'}};
 const teardown=()=>{
 clearTimeout(retryT);
@@ -195,12 +219,12 @@ if(url===null&&c.web){window.open(c.web,'_blank','noopener');stop('MBC mini 웹�
 if(!url){retry('주소를 받지 못했습니다');return}
 if(el&&el!==m){if(hls){hls.destroy();hls=null}el.dataset.live='';el.pause();el.removeAttribute('src');el.load()}
 el=m;el.dataset.live=1;el.volume=+$('vol').value;
-const native=el.canPlayType('application/vnd.apple.mpegurl')||!/\.m3u8/i.test(url)||!(window.Hls&&Hls.isSupported());
+const native=APPLE&&!!el.canPlayType('application/vnd.apple.mpegurl')||!/\.m3u8/i.test(url)||!(window.Hls&&Hls.isSupported());
 if(native){if(hls){hls.destroy();hls=null}el.src=url}
 else if(hls&&hls.media===el){hls.loadSource(url);hls.startLoad()}
 else{
 if(hls)hls.destroy();
-hls=new Hls({enableWorker:true,lowLatencyMode:false,liveSyncDurationCount:4,liveMaxLatencyDurationCount:12,maxBufferLength:30,backBufferLength:30,manifestLoadingMaxRetry:6,levelLoadingMaxRetry:6,fragLoadingMaxRetry:6});
+hls=new Hls({enableWorker:true,nudgeMaxRetry:10,maxBufferHole:1,highBufferWatchdogPeriod:2,lowLatencyMode:false,liveSyncDurationCount:4,liveMaxLatencyDurationCount:12,maxBufferLength:30,backBufferLength:30,manifestLoadingMaxRetry:6,levelLoadingMaxRetry:6,fragLoadingMaxRetry:6});
 hls.on(Hls.Events.ERROR,(e,d)=>{
 if(!d.fatal)return;
 if(d.type===Hls.ErrorTypes.MEDIA_ERROR){hls.recoverMediaError();return}
@@ -221,13 +245,17 @@ m.addEventListener('ended',()=>{if(want&&m===el)retry('방송이 끊겼습니다
 // 전화·알림 등으로 멈추면 다시 재생 시도
 m.addEventListener('pause',()=>{if(want&&m===el&&m.dataset.live)setTimeout(()=>{if(want&&el===m&&m.paused)m.play().catch(()=>{})},1000)});
 }
-// 끊김 감시: 재생 중인데 20초 넘게 시간이 멈춰 있으면 다시 연결
+// 끊김 감시: 재생 중인데 시간이 멈추면 먼저 실시간 지점으로 맞추고(6초), 그래도 안 되면 다시 연결(12초)
 setInterval(()=>{
 if(!want||!el||busy||retryT)return;
 const t=el.currentTime;
-if(t===lastT&&!el.paused){if(++stuck>=4){stuck=0;retry('소리가 멈췄습니다')}}else stuck=0;
+if(t===lastT){
+stuck++;
+if(stuck===2){try{const r=el.seekable;if(r&&r.length){el.currentTime=Math.max(0,r.end(r.length-1)-8)}el.play().catch(()=>{})}catch(e){}}
+if(stuck>=4){stuck=0;retry('소리가 멈췄습니다')}
+}else{stuck=0;if(playing){listen+=3;tick()}}
 lastT=t;
-},5000);
+},3000);
 // 화면이 꺼지면 영상 대신 소리 전용 스트림으로, 다시 켜지면 영상으로
 document.addEventListener('visibilitychange',()=>{
 if(!want||!showVid||!chan().vget)return;
@@ -243,10 +271,6 @@ try{navigator.mediaSession.setActionHandler('stop',()=>stop())}catch(e){}
 $('play').addEventListener('click',()=>want?stop():start());
 $('vol').addEventListener('input',e=>{if(el)el.volume=+e.target.value});
 $('vbtn').addEventListener('click',()=>{unlock();showVid=!showVid;save('ebs-vid',showVid);draw();if(want&&chan().vget)connect()});
-$('sleep').addEventListener('change',e=>{
-clearTimeout(timer);const m=+e.target.value;
-if(m)timer=setTimeout(()=>{stop(m+'분이 지나 꺼졌습니다');e.target.value='0'},m*60000);
-});
 $('lists').addEventListener('click',e=>{
 const f=e.target.closest('[data-fav]');
 if(f){const id=f.dataset.fav;fav=fav.includes(id)?fav.filter(x=>x!==id):[...fav,id];save('radio-fav2',fav);draw();return}
@@ -267,6 +291,65 @@ if(!/^https:\/\//i.test(u)){setState('https:// 로 시작하는 주소를 넣어
 custom.push({id:'u'+Date.now(),name:n||'내 채널',sub:'직접 추가',url:u});save('ebs-custom',custom);
 $('addName').value='';$('addUrl').value='';draw();
 });
+
+// ── 들은 시간·데이터 ──
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+let st=load('radio-stat',{d:today(),sec:0,mb:0});if(st.d!==today())st={d:today(),sec:0,mb:0};
+let listen=0,sleepEnd=0;
+const fmtMin=s=>{const m=Math.round(s/60);return m<60?m+'분':Math.floor(m/60)+'시간 '+(m%60)+'분'};
+const tick=()=>{
+if(st.d!==today())st={d:today(),sec:0,mb:0};
+st.sec+=3;st.mb+=(KBPS[cur]||90)*3/8/1024;
+if(listen%30===0)save('radio-stat',st);
+showStat();
+};
+const showStat=()=>{
+let t='오늘 '+fmtMin(st.sec)+' · 데이터 약 '+Math.round(st.mb)+'MB';
+if(sleepEnd){const r=Math.max(0,Math.round((sleepEnd-Date.now())/60000));t+=' · '+r+'분 뒤 꺼짐'}
+$('stat').textContent=t;
+};
+showStat();
+// ── 꺼짐 예약: 남은 시간 표시, 마지막 1분 동안 소리를 서서히 줄임 ──
+let fadeT=null;
+$('sleep').addEventListener('change',e=>{
+clearTimeout(timer);clearInterval(fadeT);const m=+e.target.value;sleepEnd=0;
+if(el)el.volume=+$('vol').value;
+if(m){
+sleepEnd=Date.now()+m*60000;
+timer=setTimeout(()=>{
+const v0=el?el.volume:1;let k=0;
+fadeT=setInterval(()=>{k++;if(el)el.volume=Math.max(0,v0*(1-k/30));if(k>=30){clearInterval(fadeT);stop(m+'분이 지나 꺼졌습니다');if(el)el.volume=v0;$('sleep').value='0';sleepEnd=0;showStat()}},2000);
+},Math.max(0,m*60000-60000));
+}
+showStat();
+});
+// ── 이전·다음 채널 (화면 버튼, 잠금화면, 이어폰 버튼) ──
+const ring=()=>{const f=all().filter(c=>fav.includes(c.id));return f.length>1?f:all()};
+const hop=dir=>{const r=ring();let i=r.findIndex(c=>c.id===cur);i=(i+dir+r.length)%r.length;cur=r[i].id;save('ebs-cur',cur);draw();start()};
+$('prev').addEventListener('click',()=>hop(-1));
+$('next').addEventListener('click',()=>hop(1));
+if('mediaSession' in navigator){
+try{navigator.mediaSession.setActionHandler('previoustrack',()=>hop(-1))}catch(e){}
+try{navigator.mediaSession.setActionHandler('nexttrack',()=>hop(1))}catch(e){}
+}
+// ── 화면 켜두기 (홈 화면 앱에서 꺼지는 아이폰용) ──
+let lock=null,wakeOn=false;
+const reqWake=async()=>{try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}catch(e){lock=null}};
+if(!('wakeLock' in navigator))$('wake').hidden=true;
+$('wake').addEventListener('click',async()=>{
+wakeOn=!wakeOn;$('wake').setAttribute('aria-pressed',wakeOn);
+if(wakeOn){await reqWake();if(!lock){wakeOn=false;$('wake').setAttribute('aria-pressed',false)}}else if(lock){lock.release();lock=null}
+setState(wakeOn?'화면을 켜 둡니다':(lock===null&&$('wake').getAttribute('aria-pressed')==='false'&&!want?'정지됨':want?'방송 중':'화면 켜두기를 쓸 수 없습니다'));
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wakeOn&&!lock)reqWake()});
+// ── 어둡게 보기 (화면을 켜 둘 때 배터리 절약용 검은 화면) ──
+const nightUpd=()=>{const d=new Date();$('clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');$('nightName').textContent=chan().name;$('nightState').textContent=$('state').textContent};
+let nightT=null;
+$('dark').addEventListener('click',()=>{$('night').hidden=false;nightUpd();nightT=setInterval(nightUpd,5000)});
+let tapAt=0;$('night').addEventListener('click',()=>{const n=Date.now();if(n-tapAt<450){$('night').hidden=true;clearInterval(nightT)}tapAt=n});
+// ── 주소 뒤 #채널 로 바로 열기 (예: …/ebs-radio/#iradio), 앱 아이콘 길게 누르기 바로가기 ──
+const fromHash=()=>{const h=decodeURIComponent(location.hash.slice(1));if(h&&all().some(c=>c.id===h)){cur=h;save('ebs-cur',cur);draw();if(want)start();else setState('▶를 누르면 재생됩니다')}};
+addEventListener('hashchange',fromHash);fromHash();
 draw();
 }
 // 설치 안내
