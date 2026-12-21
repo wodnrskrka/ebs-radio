@@ -63,6 +63,12 @@ form button{background:var(--or);color:#1b1714;font-weight:700}
 .nn{font-size:22px;margin-top:16px;color:#c9bdaf}
 .ns{font-size:15px;margin-top:4px}
 .night p{position:absolute;bottom:32px;font-size:13px;margin:0}
+.tap{position:fixed;inset:0;z-index:8;border:0;border-radius:0;background:rgba(20,17,15,.94);color:#f3ece2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:16px;width:100%}
+.tap[hidden]{display:none}
+.tap .tb{width:120px;height:120px;border-radius:50%;background:var(--or);color:#1b1714;font-size:52px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.tap b{font-size:26px}
+.opt{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;min-height:52px}
+.opt input{width:22px;height:22px;accent-color:var(--or)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -105,6 +111,7 @@ form button{background:var(--or);color:#1b1714;font-weight:700}
 </section>
 
 <div id="lists"></div>
+<button class="tap" id="tap" hidden><span class="tb">▶</span><b id="tapName"></b><span>화면을 누르면 바로 재생합니다</span></button>
 <div class="night" id="night" hidden>
 <div class="clock" id="clock"></div>
 <div class="nn" id="nightName"></div>
@@ -113,6 +120,7 @@ form button{background:var(--or);color:#1b1714;font-weight:700}
 </div>
 
 <h2>설정</h2>
+<label class="opt"><input type="checkbox" id="autoplay"> 앱을 열면 마지막 방송국 자동 재생</label>
 <form id="mbcForm">
 <b>MBC 중계 주소</b>
 <span class="note">MBC는 주소를 받아 오는 중계가 있어야 이 화면에서 재생됩니다. 비워 두면 MBC mini 웹앱이 열립니다. 설정 방법은 README.md에 있습니다.</span>
@@ -188,8 +196,8 @@ const setState=t=>{$('state').textContent=t};
 const setBtn=()=>{$('play').textContent=want?'❚❚':'▶';$('play').setAttribute('aria-label',want?'정지':'재생')};
 const SIL='data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 // 화면을 누른 순간 두 재생기를 '사용자가 켠 재생기'로 만들어 둡니다. 이후 화면이 꺼진 상태에서도 다시 재생할 수 있습니다.
-const unlock=()=>{for(const m of[vid,aud]){if(m.dataset.ok)continue;m.dataset.ok=1;m.src=SIL;const p=m.play();if(p)p.then(()=>{if(!m.dataset.live)m.pause()}).catch(()=>{})}};
-let attempts=0,retryT=null,busy=false;
+const unlock=()=>{for(const m of[vid,aud]){if(m.dataset.ok||m.dataset.live)continue;m.src=SIL;const p=m.play();if(p)p.then(()=>{m.dataset.ok=1;if(!m.dataset.live)m.pause()}).catch(()=>{})}};
+let attempts=0,retryT=null,busy=false,autoTry=false;
 const UA=navigator.userAgent,APPLE=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Safari/.test(UA)&&!/Chrome|Chromium|Android|CriOS/.test(UA));
 const msMeta=c=>{if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:c.name,artist:c.sub||'라디오',artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState=want?'playing':'paused'}};
 const teardown=()=>{
@@ -232,8 +240,8 @@ retry('연결이 끊겼습니다');
 });
 hls.attachMedia(el);hls.loadSource(url);
 }
-try{await el.play();playing=true;attempts=0;setBtn();setState('방송 중');msMeta(c)}
-catch(e){if(e&&e.name==='NotAllowedError'){playing=false;setState('일시정지됨 · ▶를 눌러 주세요')}else retry('재생 실패')}
+try{await el.play();playing=true;attempts=0;autoTry=false;setBtn();setState('방송 중');msMeta(c)}
+catch(e){if(e&&e.name==='NotAllowedError'){playing=false;if(autoTry){autoTry=false;want=false;teardown();setBtn();askTap()}else setState('일시정지됨 · ▶를 눌러 주세요')}else retry('재생 실패')}
 };
 const start=()=>{unlock();teardown();want=true;attempts=0;setBtn();setState('연결 중…');msMeta(chan());connect()};
 
@@ -350,6 +358,14 @@ let tapAt=0;$('night').addEventListener('click',()=>{const n=Date.now();if(n-tap
 // ── 주소 뒤 #채널 로 바로 열기 (예: …/ebs-radio/#iradio), 앱 아이콘 길게 누르기 바로가기 ──
 const fromHash=()=>{const h=decodeURIComponent(location.hash.slice(1));if(h&&all().some(c=>c.id===h)){cur=h;save('ebs-cur',cur);draw();if(want)start();else setState('▶를 누르면 재생됩니다')}};
 addEventListener('hashchange',fromHash);fromHash();
+
+// ── 앱을 열면 마지막 방송국 자동 재생 ──
+let autoOn=load('radio-auto',true);
+$('autoplay').checked=autoOn;
+$('autoplay').addEventListener('change',e=>{autoOn=e.target.checked;save('radio-auto',autoOn);setState(autoOn?'다음부터 앱을 열면 바로 재생합니다':'자동 재생을 껐습니다')});
+function askTap(){$('tapName').textContent=chan().name;$('tap').hidden=false;setState('화면을 누르면 재생합니다')}
+$('tap').addEventListener('click',()=>{$('tap').hidden=true;start()});
+if(autoOn&&!want){autoTry=true;start()}
 draw();
 }
 // 설치 안내
